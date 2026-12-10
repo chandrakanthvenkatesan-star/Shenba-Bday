@@ -1,17 +1,72 @@
 
-from flask import Flask, render_template, request, redirect, url_for, session
-from functools import wraps
 import os
 import hmac
+import sqlite3
+from pathlib import Path
+from functools import wraps
+from datetime import datetime
+from werkzeug.utils import secure_filename
+from flask import (
+    Flask, render_template, request, redirect,
+    url_for, session, jsonify, send_from_directory,
+    flash
+)
+
+# --------------------------------------------------
+# APP CONFIGURATION
+# --------------------------------------------------
+
+BASE_DIR = Path(__file__).resolve().parent
+DATA_DIR = Path(os.environ.get("DATA_DIR", str(BASE_DIR / "data")))
+
+UPLOAD_DIR = DATA_DIR / "uploads"
+DB_PATH = DATA_DIR / "birthday.db"
+AUDIO_DIR = BASE_DIR / "static" / "audio"
+
+UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
+AUDIO_DIR.mkdir(parents=True, exist_ok=True)
+
+ALLOWED_AUDIO = {".mp3", ".wav", ".ogg", ".m4a"}
+ALLOWED_PHOTOS = {".jpg", ".jpeg", ".png", ".webp"}
 
 app = Flask(__name__)
 
-# Configure these in Render Environment Variables
-app.secret_key = os.environ.get("SESSION_SECRET", "change-this-secret")
+app.secret_key = os.environ.get(
+    "SESSION_SECRET",
+    "replace-this-with-a-long-random-secret"
+)
 
 USERNAME = os.environ.get("APP_USERNAME", "Nandhan")
 PASSWORD = os.environ.get("APP_PASSWORD", "Unakudhan")
 
+
+# --------------------------------------------------
+# DATABASE
+# --------------------------------------------------
+
+def get_db():
+    connection = sqlite3.connect(DB_PATH)
+    connection.row_factory = sqlite3.Row
+    return connection
+
+
+def initialize_database():
+    with get_db() as connection:
+        connection.execute("""
+            CREATE TABLE IF NOT EXISTS replies (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                message TEXT NOT NULL,
+                created_at TEXT NOT NULL
+            )
+        """)
+
+
+initialize_database()
+
+
+# --------------------------------------------------
+# LOGIN PROTECTION
+# --------------------------------------------------
 
 def login_required(function):
     @wraps(function)
@@ -27,26 +82,24 @@ def login():
     error = ""
 
     if request.method == "POST":
-        username = request.form.get("username", "")
-        password = request.form.get("password", "")
+        entered_username = request.form.get("username", "")
+        entered_password = request.form.get("password", "")
 
-        if (
-            hmac.compare_digest(username, USERNAME)
-            and hmac.compare_digest(password, PASSWORD)
-        ):
+        username_ok = hmac.compare_digest(
+            entered_username, USERNAME
+        )
+        password_ok = hmac.compare_digest(
+            entered_password, PASSWORD
+        )
+
+        if username_ok and password_ok:
             session.clear()
             session["logged_in"] = True
             return redirect(url_for("home"))
 
-        error = "Incorrect username or password!"
+        error = "Incorrect username or password. Please try again."
 
     return render_template("login.html", error=error)
-
-
-@app.route("/")
-@login_required
-def home():
-    return render_template("index.html")
 
 
 @app.route("/logout")
@@ -55,9 +108,149 @@ def logout():
     return redirect(url_for("login"))
 
 
+# --------------------------------------------------
+# MAIN BIRTHDAY PAGE
+# --------------------------------------------------
+
+@app.route("/")
+@login_required
+def home():
+    photo_files = []
+
+    for file in sorted(UPLOAD_DIR.iterdir()):
+        if file.is_file() and file.suffix.lower() in ALLOWED_PHOTOS:
+            photo_files.append(url_for("uploaded_photo", filename=file.name))
+
+    return render_template("index.html", photos=photo_files)
+
+
+# --------------------------------------------------
+# MUSIC: AUTOMATIC FILE DETECTION
+# --------------------------------------------------
+
+@app.route("/api/music")
+@login_required
+def music_list():
+    songs = []
+
+    for file in sorted(AUDIO_DIR.iterdir()):
+        if file.is_file() and file.suffix.lower() in ALLOWED_AUDIO:
+            songs.append({
+                "name": file.stem.replace("-", " ").replace("_", " ").title(),
+                "url": url_for("play_music", filename=file.name)
+            })
+
+    return jsonify(songs)
+
+
+@app.route("/music/<path:filename>")
+@login_required
+def play_music(filename):
+    safe_name = secure_filename(filename)
+
+    if safe_name != filename:
+        return "Invalid filename", 400
+
+    if Path(filename).suffix.lower() not in ALLOWED_AUDIO:
+        return "Unsupported audio format", 400
+
+    return send_from_directory(AUDIO_DIR, filename)
+
+
+# --------------------------------------------------
+# PHOTO UPLOAD AND DISPLAY
+# --------------------------------------------------
+
+@app.route("/upload-photo", methods=["POST"])
+@login_required
+def upload_photo():
+    photo = request.files.get("photo")
+
+    if not photo or not photo.filename:
+        flash("Please choose a photo first.")
+        return redirect(url_for("home"))
+
+    extension = Path(photo.filename).suffix.lower()
+
+    if extension not in ALLOWED_PHOTOS:
+        flash("Please upload JPG, JPEG, PNG or WEBP photos.")
+        return redirect(url_for("home"))
+
+    filename = secure_filename(photo.filename)
+
+    if not filename:
+        flash("Invalid photo filename.")
+        return redirect(url_for("home"))
+
+    destination = UPLOAD_DIR / filename
+
+    # Avoid overwriting an existing photo.
+    if destination.exists():
+        timestamp = datetime.now().strftime("%Y%m%d%H%M%S")
+        destination = UPLOAD_DIR / f"{destination.stem}-{timestamp}{extension}"
+
+    photo.save(destination)
+
+    flash("Your photo has been added to the gallery!")
+    return redirect(url_for("home"))
+
+
+@app.route("/uploads/<path:filename>")
+@login_required
+def uploaded_photo(filename):
+    safe_name = secure_filename(filename)
+
+    if safe_name != filename:
+        return "Invalid filename", 400
+
+    if Path(filename).suffix.lower() not in ALLOWED_PHOTOS:
+        return "Unsupported image format", 400
+
+    return send_from_directory(UPLOAD_DIR, filename)
+
+
+# --------------------------------------------------
+# SAVE BIRTHDAY REPLIES
+# --------------------------------------------------
+
+@app.route("/api/reply", methods=["POST"])
+@login_required
+def save_reply():
+    data = request.get_json(silent=True) or {}
+    message = str(data.get("message", "")).strip()
+
+    if not message:
+        return jsonify({
+            "success": False,
+            "message": "Please write a reply first."
+        }), 400
+
+    if len(message) > 5000:
+        return jsonify({
+            "success": False,
+            "message": "Your reply is too long."
+        }), 400
+
+    with get_db() as connection:
+        connection.execute(
+            "INSERT INTO replies (message, created_at) VALUES (?, ?)",
+            (message, datetime.now().isoformat(timespec="seconds"))
+        )
+
+    return jsonify({
+        "success": True,
+        "message": "Your reply has been saved ❤️"
+    })
+
+
+@app.route("/health")
+def health():
+    return jsonify({"status": "ok"})
+
+
+# --------------------------------------------------
+# RUN LOCALLY
+# --------------------------------------------------
+
 if __name__ == "__main__":
-    app.run(
-        host="0.0.0.0",
-        port=int(os.environ.get("PORT", 5000)),
-        debug=False
-    )
+    app.run(host="127.0.0.1", port=5000, debug=True)
