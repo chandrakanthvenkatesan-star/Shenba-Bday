@@ -1,464 +1,406 @@
+import os
+import hmac
+import sqlite3
+from pathlib import Path
+from functools import wraps
+from datetime import datetime
 
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Happy Birthday Shenbaga Devi ❤️</title>
+from werkzeug.utils import secure_filename
 
-    <style>
-        * { box-sizing: border-box; }
+from flask import (
+    Flask,
+    render_template,
+    request,
+    redirect,
+    url_for,
+    session,
+    jsonify,
+    send_from_directory,
+    flash
+)
 
-        body {
-            margin: 0;
-            font-family: "Segoe UI", Arial, sans-serif;
-            color: #66334b;
-            background: linear-gradient(180deg, #fff0f5, #ffe0eb, #fff7fa);
-            text-align: center;
-        }
+# --------------------------------------------------
+# APP CONFIGURATION
+# --------------------------------------------------
 
-        header {
-            padding: 15px 22px;
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            background: rgba(255,255,255,.7);
-        }
+BASE_DIR = Path(__file__).resolve().parent
 
-        header a {
-            color: #c2185b;
-            text-decoration: none;
-            font-weight: bold;
-        }
+DATA_DIR = Path(
+    os.environ.get("DATA_DIR", str(BASE_DIR / "data"))
+)
 
-        .hero {
-            padding: 65px 20px 45px;
-        }
+UPLOAD_DIR = DATA_DIR / "uploads"
+DB_PATH = DATA_DIR / "birthday.db"
+AUDIO_DIR = BASE_DIR / "static" / "audio"
 
-        .hero h1 {
-            color: #c2185b;
-            font-size: clamp(32px, 7vw, 58px);
-            margin: 15px 0;
-        }
+UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
+AUDIO_DIR.mkdir(parents=True, exist_ok=True)
 
-        .hero p {
-            font-size: 18px;
-            line-height: 1.7;
-        }
+ALLOWED_AUDIO = {".mp3", ".wav", ".ogg", ".m4a"}
+ALLOWED_PHOTOS = {".jpg", ".jpeg", ".png", ".webp"}
 
-        .heart {
-            font-size: 55px;
-            animation: heartbeat 1.5s infinite;
-        }
+app = Flask(__name__)
 
-        @keyframes heartbeat {
-            0%, 100% { transform: scale(1); }
-            50% { transform: scale(1.17); }
-        }
+app.secret_key = os.environ.get(
+    "SESSION_SECRET",
+    "replace-this-with-a-long-random-secret"
+)
 
-        .panel {
-            width: min(92%, 760px);
-            margin: 24px auto;
-            padding: 28px 22px;
-            border-radius: 24px;
-            background: rgba(255,255,255,.82);
-            box-shadow: 0 10px 35px rgba(180, 60, 110, .12);
-        }
+USERNAME = os.environ.get("APP_USERNAME", "Nandhan")
+PASSWORD = os.environ.get("APP_PASSWORD", "Unakudhan")
 
-        h2 { color: #c2185b; }
 
-        .clock {
-            font-size: clamp(28px, 6vw, 43px);
-            font-weight: bold;
-            color: #bd2868;
-            letter-spacing: 2px;
-        }
+# --------------------------------------------------
+# BIRTHDAY BALLOON MESSAGES
+# --------------------------------------------------
 
-        .countdown {
-            display: flex;
-            justify-content: center;
-            flex-wrap: wrap;
-            gap: 12px;
-            margin-top: 20px;
-        }
-
-        .time-box {
-            min-width: 85px;
-            padding: 15px 10px;
-            border-radius: 15px;
-            background: #ffe0ec;
-        }
-
-        .time-box strong {
-            display: block;
-            color: #c2185b;
-            font-size: 27px;
-        }
-
-        .music-player select,
-        textarea {
-            width: 100%;
-            padding: 14px;
-            border: 1px solid #e7a6c1;
-            border-radius: 12px;
-            font-size: 16px;
-            background: white;
-        }
-
-        audio { width: 100%; margin-top: 16px; }
-
-        .gallery {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-            gap: 14px;
-        }
-
-        .gallery img {
-            width: 100%;
-            height: 230px;
-            object-fit: cover;
-            border-radius: 16px;
-        }
-
-        button, .upload-label {
-            display: inline-block;
-            margin: 8px;
-            padding: 13px 22px;
-            border: none;
-            border-radius: 25px;
-            background: #d63384;
-            color: white;
-            font-size: 15px;
-            cursor: pointer;
-        }
-
-        input[type="file"] { max-width: 100%; }
-
-        textarea {
-            min-height: 120px;
-            resize: vertical;
-        }
-
-        .message {
-            line-height: 1.9;
-            font-size: 17px;
-        }
-
-        .flash {
-            color: #a31550;
-            font-weight: bold;
-        }
-
-        footer {
-            padding: 35px 15px;
-            color: #a64b73;
-        }
-
-        @media (max-width: 480px) {
-            .panel { padding: 22px 15px; }
-            .time-box { min-width: 68px; }
-        }
-    </style>
-</head>
-
-<body>
-
-<header>
-    <strong>💗 A Birthday Surprise</strong>
-    <a href="{{ url_for('logout') }}">Logout</a>
-</header>
-
-<section class="hero">
-    <div class="heart">❤️</div>
-    <h1>Happy Birthday<br>Shenbaga Devi!</h1>
-
-    <p>
-        இனிய பிறந்தநாள் வாழ்த்துக்கள்!<br>
-        May your life always be filled with happiness,
-        love and beautiful memories.
-    </p>
-    <p>With love, <strong>Chandrakanth</strong> 💕</p>
-</section>
-
-<section class="panel">
-    <h2>✨ Live Time</h2>
-    <div class="clock" id="liveClock">00:00:00</div>
-    <div id="liveDate"></div>
-</section>
-
-<section class="panel">
-    <h2>🎂 Birthday Countdown</h2>
-    <p>Counting down to your special day — 25 December 2026</p>
-
-    <div class="countdown">
-        <div class="time-box">
-            <strong id="days">0</strong>Days
-        </div>
-        <div class="time-box">
-            <strong id="hours">0</strong>Hours
-        </div>
-        <div class="time-box">
-            <strong id="minutes">0</strong>Minutes
-        </div>
-        <div class="time-box">
-            <strong id="seconds">0</strong>Seconds
-        </div>
-    </div>
-    <p id="countdownMessage"></p>
-</section>
-
-<section class="panel music-player">
-    <h2>🎵 Your Special Music</h2>
-    <p>Choose a song and enjoy this little moment ❤️</p>
-
-    <select id="musicSelect">
-        <option value="">Loading your songs...</option>
-    </select>
-
-    <audio id="birthdayMusic" controls preload="none"></audio>
-    <p id="musicStatus">Your music collection is waiting 🎶</p>
-</section>
-
-<section class="panel">
-    <h2>📸 Our Beautiful Memories</h2>
-
-    <div class="gallery">
-        {% for photo in photos %}
-            <img src="{{ photo }}" alt="Birthday memory" loading="lazy">
-        {% else %}
-            <p>Your special photographs will appear here.</p>
-        {% endfor %}
-    </div>
-
-    <h3>Add Your Photos</h3>
-
-    <form action="{{ url_for('upload_photo') }}"
-          method="POST"
-          enctype="multipart/form-data">
-
-        <input type="file"
-               name="photo"
-               accept=".jpg,.jpeg,.png,.webp"
-               required>
-
-        <br>
-        <button type="submit">Upload Photo 📷</button>
-    </form>
-
-    {% with messages = get_flashed_messages() %}
-        {% for message in messages %}
-            <p class="flash">{{ message }}</p>
-        {% endfor %}
-    {% endwith %}
-</section>
-
-<section class="panel">
-    <h2>💌 A Little Letter For You</h2>
-
-    <div class="message">
-        <p>Dear Shenbaga Devi,</p>
-
-        <p>
-            சில மனிதர்கள் நம் வாழ்க்கையில் வருவது ஒரு அழகான
-            அதிசயம். உன்னுடைய சிரிப்பும், உன்னுடைய அன்பும்,
-            உன்னுடைய நினைவுகளும் எப்போதும் சிறப்பானவை.
-        </p>
-
-        <p>
-            On your special day, I wish you endless happiness,
-            good health, beautiful dreams and a future filled
-            with everything your heart wishes for.
-        </p>
-
-        <p>
-            உன் வாழ்க்கையில் ஒவ்வொரு நாளும் மகிழ்ச்சியாக
-            அமையட்டும். Happy Birthday! ❤️
-        </p>
-
-        <p>With love,<br><strong>Chandrakanth</strong></p>
-    </div>
-</section>
-
-<section class="panel">
-    <h2>💗 Your Reply</h2>
-    <p>Leave a little message here.</p>
-
-    <textarea id="replyMessage"
-              placeholder="Write your message here..."></textarea>
-
-    <br>
-    <button onclick="saveReply()">Send My Reply ❤️</button>
-
-    <p id="replyStatus"></p>
-</section>
-
-<footer>
-    Made with love for Shenbaga Devi 💕
-    <br>
-    A birthday to remember — 25.12.2026
-</footer>
-
-<script>
-    // LIVE CLOCK
-    function updateClock() {
-        const now = new Date();
-
-        document.getElementById("liveClock").textContent =
-            now.toLocaleTimeString("en-IN", {
-                hour12: true,
-                hour: "2-digit",
-                minute: "2-digit",
-                second: "2-digit"
-            });
-
-        document.getElementById("liveDate").textContent =
-            now.toLocaleDateString("en-IN", {
-                weekday: "long",
-                year: "numeric",
-                month: "long",
-                day: "numeric"
-            });
+BALLOON_MESSAGES = [
+    {
+        "id": 1,
+        "message": "உன் சிரிப்பு என் உலகத்தின் அழகான மகிழ்ச்சி! ❤️"
+    },
+    {
+        "id": 2,
+        "message": "You make ordinary moments feel extraordinary. 💕"
+    },
+    {
+        "id": 3,
+        "message": "உன் கனவுகள் அனைத்தும் நனவாகட்டும்! 🌸"
+    },
+    {
+        "id": 4,
+        "message": "You deserve all the happiness in this world. 🥰"
+    },
+    {
+        "id": 5,
+        "message": "Every memory with you is precious to me. 💗"
+    },
+    {
+        "id": 6,
+        "message": (
+            "Happy Birthday, Shenbaga Devi! "
+            "With love, Chandrakanth. ❤️"
+        )
     }
-
-    updateClock();
-    setInterval(updateClock, 1000);
+]
 
 
-    // BIRTHDAY COUNTDOWN
-    function updateCountdown() {
-        const birthday = new Date(2026, 11, 25, 0, 0, 0);
-        const now = new Date();
-        const difference = birthday - now;
+# --------------------------------------------------
+# DATABASE
+# --------------------------------------------------
 
-        if (difference <= 0) {
-            document.getElementById("countdownMessage").textContent =
-                "Happy Birthday, Shenbaga Devi! 🎂❤️";
-
-            ["days", "hours", "minutes", "seconds"].forEach(id => {
-                document.getElementById(id).textContent = "0";
-            });
-            return;
-        }
-
-        const days = Math.floor(difference / 86400000);
-        const hours = Math.floor((difference % 86400000) / 3600000);
-        const minutes = Math.floor((difference % 3600000) / 60000);
-        const seconds = Math.floor((difference % 60000) / 1000);
-
-        document.getElementById("days").textContent = days;
-        document.getElementById("hours").textContent = hours;
-        document.getElementById("minutes").textContent = minutes;
-        document.getElementById("seconds").textContent = seconds;
-    }
-
-    updateCountdown();
-    setInterval(updateCountdown, 1000);
+def get_db():
+    connection = sqlite3.connect(DB_PATH)
+    connection.row_factory = sqlite3.Row
+    return connection
 
 
-    // AUTOMATIC MUSIC DETECTION
-    const musicSelect = document.getElementById("musicSelect");
-    const musicPlayer = document.getElementById("birthdayMusic");
-    const musicStatus = document.getElementById("musicStatus");
+def initialize_database():
 
-    async function loadMusic() {
-        try {
-            const response = await fetch("/api/music");
+    with get_db() as connection:
 
-            if (!response.ok) {
-                throw new Error("Unable to access music list.");
-            }
+        connection.execute("""
+            CREATE TABLE IF NOT EXISTS replies (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                message TEXT NOT NULL,
+                created_at TEXT NOT NULL
+            )
+        """)
 
-            const songs = await response.json();
-            musicSelect.innerHTML = "";
 
-            if (songs.length === 0) {
-                musicSelect.innerHTML =
-                    '<option value="">No songs found</option>';
+initialize_database()
 
-                musicStatus.textContent =
-                    "Add your music files to static/audio.";
-                return;
-            }
 
-            musicSelect.innerHTML =
-                '<option value="">Choose your favourite song ❤️</option>';
+# --------------------------------------------------
+# LOGIN PROTECTION
+# --------------------------------------------------
 
-            songs.forEach(song => {
-                const option = document.createElement("option");
-                option.value = song.url;
-                option.textContent = song.name;
-                musicSelect.appendChild(option);
-            });
+def login_required(function):
 
-            musicStatus.textContent =
-                songs.length + " songs available 🎵";
+    @wraps(function)
+    def wrapper(*args, **kwargs):
 
-        } catch (error) {
-            musicSelect.innerHTML =
-                '<option value="">Music unavailable</option>';
+        if not session.get("logged_in"):
+            return redirect(url_for("login"))
 
-            musicStatus.textContent = error.message;
-        }
-    }
+        return function(*args, **kwargs)
 
-    musicSelect.addEventListener("change", function () {
-        if (!this.value) {
-            musicPlayer.pause();
-            musicPlayer.removeAttribute("src");
-            musicPlayer.load();
-            return;
-        }
+    return wrapper
 
-        musicPlayer.src = this.value;
-        musicPlayer.load();
 
-        musicPlayer.play()
-            .then(() => {
-                musicStatus.textContent = "Now playing ❤️";
+@app.route("/login", methods=["GET", "POST"])
+def login():
+
+    error = ""
+
+    if request.method == "POST":
+
+        entered_username = request.form.get("username", "")
+        entered_password = request.form.get("password", "")
+
+        username_ok = hmac.compare_digest(
+            entered_username,
+            USERNAME
+        )
+
+        password_ok = hmac.compare_digest(
+            entered_password,
+            PASSWORD
+        )
+
+        if username_ok and password_ok:
+
+            session.clear()
+            session["logged_in"] = True
+
+            return redirect(url_for("home"))
+
+        error = "Incorrect username or password. Please try again."
+
+    return render_template("login.html", error=error)
+
+
+@app.route("/logout")
+def logout():
+
+    session.clear()
+
+    return redirect(url_for("login"))
+
+
+# --------------------------------------------------
+# MAIN BIRTHDAY PAGE
+# --------------------------------------------------
+
+@app.route("/")
+@login_required
+def home():
+
+    photo_files = []
+
+    for file in sorted(UPLOAD_DIR.iterdir()):
+
+        if file.is_file() and file.suffix.lower() in ALLOWED_PHOTOS:
+
+            photo_files.append(
+                url_for(
+                    "uploaded_photo",
+                    filename=file.name
+                )
+            )
+
+    return render_template(
+        "index.html",
+        photos=photo_files
+    )
+
+
+# --------------------------------------------------
+# MUSIC: AUTOMATIC FILE DETECTION
+# --------------------------------------------------
+
+@app.route("/api/music")
+@login_required
+def music_list():
+
+    songs = []
+
+    for file in sorted(AUDIO_DIR.iterdir()):
+
+        if file.is_file() and file.suffix.lower() in ALLOWED_AUDIO:
+
+            songs.append({
+                "name": file.stem.replace(
+                    "-", " "
+                ).replace(
+                    "_", " "
+                ).title(),
+
+                "url": url_for(
+                    "play_music",
+                    filename=file.name
+                )
             })
-            .catch(() => {
-                musicStatus.textContent =
-                    "Press Play to start your selected song.";
-            });
-    });
 
-    loadMusic();
+    return jsonify(songs)
 
 
-    // SAVE REPLY
-    async function saveReply() {
-        const message =
-            document.getElementById("replyMessage").value.trim();
+@app.route("/music/<path:filename>")
+@login_required
+def play_music(filename):
 
-        const status = document.getElementById("replyStatus");
+    safe_name = secure_filename(filename)
 
-        if (!message) {
-            status.textContent = "Please write a message first.";
-            return;
-        }
+    if safe_name != filename:
+        return "Invalid filename", 400
 
-        try {
-            const response = await fetch("/api/reply", {
-                method: "POST",
-                headers: {
-                    "Content-Type": "application/json"
-                },
-                body: JSON.stringify({ message: message })
-            });
+    if Path(filename).suffix.lower() not in ALLOWED_AUDIO:
+        return "Unsupported audio format", 400
 
-            const result = await response.json();
-            status.textContent = result.message;
+    return send_from_directory(
+        AUDIO_DIR,
+        filename
+    )
 
-            if (result.success) {
-                document.getElementById("replyMessage").value = "";
-            }
 
-        } catch (error) {
-            status.textContent =
-                "Could not save your reply. Please try again.";
-        }
-    }
-</script>
+# --------------------------------------------------
+# BALLOON SURPRISE API
+# --------------------------------------------------
 
-</body>
-</html>
+@app.route("/api/balloons")
+@login_required
+def balloon_messages():
+
+    return jsonify({
+        "success": True,
+        "total": len(BALLOON_MESSAGES),
+        "messages": BALLOON_MESSAGES
+    })
+
+
+# --------------------------------------------------
+# PHOTO UPLOAD AND DISPLAY
+# --------------------------------------------------
+
+@app.route("/upload-photo", methods=["POST"])
+@login_required
+def upload_photo():
+
+    photo = request.files.get("photo")
+
+    if not photo or not photo.filename:
+
+        flash("Please choose a photo first.")
+
+        return redirect(url_for("home"))
+
+    extension = Path(photo.filename).suffix.lower()
+
+    if extension not in ALLOWED_PHOTOS:
+
+        flash(
+            "Please upload JPG, JPEG, PNG or WEBP photos."
+        )
+
+        return redirect(url_for("home"))
+
+    filename = secure_filename(photo.filename)
+
+    if not filename:
+
+        flash("Invalid photo filename.")
+
+        return redirect(url_for("home"))
+
+    destination = UPLOAD_DIR / filename
+
+    if destination.exists():
+
+        timestamp = datetime.now().strftime(
+            "%Y%m%d%H%M%S"
+        )
+
+        destination = UPLOAD_DIR / (
+            f"{destination.stem}-{timestamp}{extension}"
+        )
+
+    photo.save(destination)
+
+    flash("Your photo has been added to the gallery!")
+
+    return redirect(url_for("home"))
+
+
+@app.route("/uploads/<path:filename>")
+@login_required
+def uploaded_photo(filename):
+
+    safe_name = secure_filename(filename)
+
+    if safe_name != filename:
+        return "Invalid filename", 400
+
+    if Path(filename).suffix.lower() not in ALLOWED_PHOTOS:
+        return "Unsupported image format", 400
+
+    return send_from_directory(
+        UPLOAD_DIR,
+        filename
+    )
+
+
+# --------------------------------------------------
+# SAVE BIRTHDAY REPLIES
+# --------------------------------------------------
+
+@app.route("/api/reply", methods=["POST"])
+@login_required
+def save_reply():
+
+    data = request.get_json(silent=True) or {}
+
+    message = str(
+        data.get("message", "")
+    ).strip()
+
+    if not message:
+
+        return jsonify({
+            "success": False,
+            "message": "Please write a reply first."
+        }), 400
+
+    if len(message) > 5000:
+
+        return jsonify({
+            "success": False,
+            "message": "Your reply is too long."
+        }), 400
+
+    with get_db() as connection:
+
+        connection.execute(
+            """
+            INSERT INTO replies (message, created_at)
+            VALUES (?, ?)
+            """,
+            (
+                message,
+                datetime.now().isoformat(
+                    timespec="seconds"
+                )
+            )
+        )
+
+    return jsonify({
+        "success": True,
+        "message": "Your reply has been saved ❤️"
+    })
+
+
+# --------------------------------------------------
+# HEALTH CHECK
+# --------------------------------------------------
+
+@app.route("/health")
+def health():
+
+    return jsonify({
+        "status": "ok",
+        "application": "Shenbaga Birthday Website",
+        "balloon_feature": True,
+        "total_balloons": len(BALLOON_MESSAGES)
+    })
+
+
+# --------------------------------------------------
+# RUN LOCALLY
+# --------------------------------------------------
+
+if __name__ == "__main__":
+
+    app.run(
+        host="127.0.0.1",
+        port=5000,
+        debug=True
+    )
