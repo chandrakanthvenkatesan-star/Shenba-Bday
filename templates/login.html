@@ -1,0 +1,120 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Welcome | Birthday Surprise</title>
+
+<style>
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    font-family: Georgia, serif;
+    background: linear-gradient(135deg, #ffe1ed, #f5a4c5, #fff0f6);
+}
+
+.login-box {
+    width: 100%;
+    max-width: 420px;
+    padding: 40px 28px;
+    text-align: center;
+    background: white;
+    border-radius: 25px;
+    box-shadow: 0 15px 50px #9b31552c;
+}
+
+.heart {
+    font-size: 65px;
+}
+
+h1 {
+    color: #ca4780;
+}
+
+p {
+    color: #89516b;
+    line-height: 1.7;
+}
+
+input {
+    width: 100%;
+    padding: 15px;
+    margin: 10px 0;
+    border: 1px solid #edb5cb;
+    border-radius: 12px;
+    font-size: 16px;
+}
+
+button {
+    width: 100%;
+    padding: 15px;
+    margin-top: 15px;
+    border: none;
+    border-radius: 30px;
+    background: linear-gradient(120deg, #ef70a4, #c83c79);
+    color: white;
+    font-size: 17px;
+    cursor: pointer;
+}
+
+.error {
+    color: #c62828;
+}
+</style>
+</head>
+
+<body>
+
+<div class="login-box">
+
+    <div class="heart">💗🌹💗</div>
+
+    <h1>A Special Surprise</h1>
+
+    <p>
+        Someone has created a beautiful surprise
+        just for you. Enter your login details
+        to unlock it. ❤️
+    </p>
+
+    {% if error %}
+        <p class="error">{{ error }}</p>
+    {% endif %}
+
+    <form method="POST">
+
+        <input
+            type="text"
+            name="username"
+            placeholder="Enter Username"
+            required
+        >
+
+        <input
+            type="password"
+            name="password"
+            placeholder="Enter Password"
+            required
+        >
+
+        <button type="submit">
+            Unlock My Surprise ❤️
+        </button>
+
+    </form>
+
+    <p>Made with love by Chandrakanth</p>
+
+</div>
+
+</body>
+</html>
