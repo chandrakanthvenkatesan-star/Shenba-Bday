@@ -1,0 +1,265 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Happy Birthday Shenbaga Devi ❤️</title>
+<style>
+* { box-sizing: border-box; }
+body {
+    margin: 0;
+    font-family: Georgia, serif;
+    color: #702b49;
+    background: linear-gradient(135deg,#fff0f5,#ffe0eb,#fff8fa);
+    text-align: center;
+}
+header { padding: 55px 20px 25px; }
+h1 { font-size: clamp(34px,7vw,60px); }
+h2 { color: #c04b7c; }
+section {
+    max-width: 850px;
+    margin: 25px auto;
+    padding: 35px 22px;
+    background: rgba(255,255,255,.85);
+    border-radius: 25px;
+    box-shadow: 0 12px 35px #c66a8a22;
+}
+button {
+    border: 0;
+    border-radius: 30px;
+    padding: 13px 23px;
+    margin: 8px;
+    background: #d94f85;
+    color: white;
+    font-size: 16px;
+    cursor: pointer;
+}
+button:hover { background: #a92e60; }
+.balloon {
+    display: inline-block;
+    margin: 12px;
+    padding: 22px 14px;
+    background: #f49abd;
+    border-radius: 50% 50% 45% 45%;
+    color: white;
+    cursor: pointer;
+    animation: float 2s infinite alternate;
+}
+@keyframes float {
+    to { transform: translateY(-12px); }
+}
+#compliment { font-size: 22px; min-height: 35px; }
+.cake { font-size: 105px; }
+textarea, input {
+    width: 100%;
+    max-width: 500px;
+    padding: 13px;
+    border: 1px solid #e6a4bd;
+    border-radius: 12px;
+    margin: 8px;
+    font: inherit;
+}
+textarea { min-height: 120px; }
+.gallery {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 12px;
+}
+.gallery img {
+    width: min(220px, 90%);
+    border-radius: 15px;
+}
+footer { padding: 30px; }
+</style>
+</head>
+
+<body>
+
+<header>
+    <h1>Happy Birthday ❤️</h1>
+    <h2>My Dear Shenbaga Devi</h2>
+    <p>25 December 2026</p>
+    <p>A little surprise, made with love by Chandrakanth.</p>
+    <button onclick="document.getElementById('balloons').scrollIntoView({behavior:'smooth'})">
+        Open Your Surprise 💗
+    </button>
+</header>
+
+<section id="balloons">
+    <h2>Eight Little Reasons Why You're Special 🎈</h2>
+    <p>Tap each balloon to discover a compliment.</p>
+    <div id="balloonArea"></div>
+    <p id="compliment"></p>
+</section>
+
+<section>
+    <h2>A Birthday Cake Just For You 🎂</h2>
+    <div class="cake" id="cake">🎂</div>
+    <p id="cakeMessage">Make a wish, birthday girl!</p>
+    <button onclick="blowCandles()">Blow the Candles 🕯️</button>
+    <button onclick="cutCake()">Cut the Cake 🔪</button>
+</section>
+
+<section>
+    <h2>My Birthday Wishes 💕</h2>
+    <p>
+        May your days be filled with happiness, your heart with peace,
+        and your life with beautiful memories.
+    </p>
+    <p>Keep smiling, keep shining, and always be happy.</p>
+    <p>Happy Birthday, Shenbaga Devi! ❤️</p>
+</section>
+
+<section>
+    <h2>Our Beautiful Memories 📸</h2>
+    <p>Add your photographs to this surprise.</p>
+    <input type="file" id="photo" accept="image/*">
+    <button onclick="uploadPhoto()">Add Our Photo</button>
+    <div class="gallery" id="gallery"></div>
+    <p id="photoStatus"></p>
+</section>
+
+<section>
+    <h2>A Letter From Chandrakanth 💌</h2>
+    <p>
+        Dear Shenbaga Devi,
+    </p>
+    <p>
+        Today is all about you. I hope this little surprise makes you smile.
+        You are special, and I wish you endless happiness, love and success.
+        May every dream in your heart come true.
+    </p>
+    <p>With lots of love,</p>
+    <h2>Chandrakanth ❤️</h2>
+</section>
+
+<section>
+    <h2>Your Reply 💗</h2>
+    <p>I'd love to know what you think about this surprise.</p>
+    <input id="replyName" value="Shenbaga Devi" placeholder="Your name">
+    <textarea id="replyMessage" placeholder="Write your reply here..."></textarea>
+    <br>
+    <button onclick="saveReply()">Save Your Reply</button>
+    <button onclick="shareReply()">Share on WhatsApp</button>
+    <p id="replyStatus"></p>
+</section>
+
+<footer>
+    Made with ❤️ by Chandrakanth
+</footer>
+
+<script>
+const compliments = [
+    "You're beautiful ❤️",
+    "You're cute 🌸",
+    "You're sweet 💗",
+    "Your smile is magical ✨",
+    "You're truly special 💕",
+    "You make life brighter 🌹",
+    "You deserve the world 💖",
+    "Never stop smiling 🥰"
+];
+
+const area = document.getElementById("balloonArea");
+
+compliments.forEach((message, index) => {
+    const balloon = document.createElement("button");
+    balloon.className = "balloon";
+    balloon.textContent = "🎈";
+    balloon.onclick = () => {
+        balloon.textContent = "💥";
+        balloon.disabled = true;
+        document.getElementById("compliment").textContent = message;
+    };
+    area.appendChild(balloon);
+});
+
+function blowCandles() {
+    document.getElementById("cake").textContent = "🎂✨";
+    document.getElementById("cakeMessage").textContent =
+        "Your wishes are on their way! 💗";
+}
+
+function cutCake() {
+    document.getElementById("cake").textContent = "🍰";
+    document.getElementById("cakeMessage").textContent =
+        "A sweet birthday slice just for you! ❤️";
+}
+
+async function uploadPhoto() {
+    const file = document.getElementById("photo").files[0];
+    if (!file) {
+        alert("Please choose a photograph first.");
+        return;
+    }
+
+    const formData = new FormData();
+    formData.append("photo", file);
+
+    const status = document.getElementById("photoStatus");
+    status.textContent = "Uploading photograph...";
+
+    try {
+        const response = await fetch("/upload-photo", {
+            method: "POST",
+            body: formData
+        });
+        const result = await response.json();
+
+        if (!response.ok) throw new Error(result.error);
+
+        const image = document.createElement("img");
+        image.src = result.url;
+        image.alt = "Birthday memory";
+        document.getElementById("gallery").appendChild(image);
+        status.textContent = "Photograph added successfully! ❤️";
+    } catch (error) {
+        status.textContent = error.message || "Upload failed.";
+    }
+}
+
+async function saveReply() {
+    const name = document.getElementById("replyName").value;
+    const message = document.getElementById("replyMessage").value;
+    const status = document.getElementById("replyStatus");
+
+    if (!message.trim()) {
+        status.textContent = "Please write your reply first.";
+        return;
+    }
+
+    try {
+        const response = await fetch("/api/reply", {
+            method: "POST",
+            headers: {"Content-Type": "application/json"},
+            body: JSON.stringify({name, message})
+        });
+        const result = await response.json();
+
+        if (!response.ok) throw new Error(result.error);
+
+        status.textContent = "Your reply has been saved! ❤️";
+    } catch (error) {
+        status.textContent = error.message || "Unable to save reply.";
+    }
+}
+
+function shareReply() {
+    const name = document.getElementById("replyName").value;
+    const message = document.getElementById("replyMessage").value;
+
+    if (!message.trim()) {
+        alert("Please write your reply first.");
+        return;
+    }
+
+    const text = `Birthday reply from ${name}:\n${message}`;
+    const url = "https://wa.me/?text=" + encodeURIComponent(text);
+    window.open(url, "_blank");
+}
+</script>
+
+</body>
+</html>
